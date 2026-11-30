@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Битвы Эрафии</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="screen-hero" class="screen">
+    <h1 class="game-title">🛡️ Битвы Эрафии</h1>
+    <p class="subtitle">Автобаттлер в духе «Поля сражений» · вселенная Heroes of Might and Magic III</p>
+    <h2>Выбери героя</h2>
+    <div id="hero-choices" class="hero-choices"></div>
+    <button id="btn-resume" class="btn hidden">▶️ Продолжить матч</button>
+    <div id="stats-line" class="stats-line"></div>
+  </div>
+
+  <div id="screen-game" class="screen hidden">
+    <div id="opponents"></div>
+    <div id="hero-bar"></div>
+    <div class="tavern">
+      <div class="tavern-header">
+        <span id="shop-tier-label"></span>
+        <span id="board-count"></span>
+      </div>
+      <div class="controls">
+        <button id="btn-upgrade" class="btn"></button>
+        <button id="btn-reroll" class="btn"></button>
+        <button id="btn-freeze" class="btn"></button>
+        <button id="btn-fight" class="btn fight">⚔️ В бой!</button>
+      </div>
+      <div id="shop-cards" class="card-row"></div>
+      <div class="spells-label">📜 Заклинания</div>
+      <div id="spell-cards" class="card-row spells-row"></div>
+    </div>
+    <div class="board-label">Твой отряд</div>
+    <div id="board-cards" class="card-row board-row"></div>
+  </div>
+
+  <div id="screen-combat" class="screen overlay hidden">
+    <div class="combat-arena">
+      <div id="combat-enemy-hero" class="combat-hero enemy"></div>
+      <div id="combat-enemy-board" class="combat-board"></div>
+      <div class="vs">⚔️</div>
+      <div id="combat-player-board" class="combat-board"></div>
+      <div id="combat-player-hero" class="combat-hero player"></div>
+    </div>
+  </div>
+
+  <div id="screen-discover" class="screen overlay hidden">
+    <div class="modal">
+      <h2 id="discover-title"></h2>
+      <div id="discover-choices" class="card-row"></div>
+    </div>
+  </div>
+
+  <div id="screen-over" class="screen overlay hidden">
+    <div class="modal">
+      <h2 class="over-title"></h2>
+      <div class="over-stats"></div>
+      <button id="btn-new-from-over" class="btn fight">🎲 Новый матч</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

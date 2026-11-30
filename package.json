@@ -1,0 +1,10 @@
+{
+  "name": "bitvy-erafii",
+  "version": "1.0.0",
+  "description": "Автобаттлер «Поля сражений» в мире Heroes of Might and Magic III",
+  "type": "module",
+  "scripts": {
+    "start": "npx serve .",
+    "test": "node test/sim.mjs && node test/balance.mjs"
+  }
+}
