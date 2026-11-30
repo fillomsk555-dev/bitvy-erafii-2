@@ -72,8 +72,12 @@ export function createGame(heroId) {
   return state;
 }
 
-function randomDefOfTier(tier) {
-  const pool = CREATURES.filter((c) => c.tier === tier);
+function randomDefOfTier(tier, favFactions = null) {
+  let pool = CREATURES.filter((c) => c.tier === tier);
+  if (favFactions && favFactions.length && Math.random() < 0.5) {
+    const kin = pool.filter((c) => favFactions.includes(c.factionId));
+    if (kin.length) pool = kin;
+  }
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
@@ -87,10 +91,11 @@ function shopTierRoll(tavernTier) {
 
 export function refreshShop(state, p) {
   const slots = RULES.SHOP_SLOTS[p.tavernTier] || 6;
+  const favFactions = [...new Set(p.board.concat(p.hand || []).map((m) => m.factionId))];
   p.shop = [];
   for (let i = 0; i < slots; i++) {
     const tier = shopTierRoll(p.tavernTier);
-    p.shop.push(randomDefOfTier(tier).id);
+    p.shop.push(randomDefOfTier(tier, favFactions).id);
   }
   p.spellOffers = [];
   const ids = Object.keys(SPELL_BY_ID).sort(() => Math.random() - 0.5);
@@ -171,6 +176,9 @@ export function triggerBattlecry(state, owner, m) {
   if (bc.t === 'buff') {
     const targets = bc.tgt === 'all' ? others : (others.length ? [rand(others)] : []);
     targets.forEach((x) => { x.atk += (bc.a || 0) * mult; x.hp += (bc.h || 0) * mult; });
+  } else if (bc.t === 'buffFaction') {
+    others.filter((x) => x.factionId === m.factionId)
+      .forEach((x) => { x.atk += (bc.a || 0) * mult; x.hp += (bc.h || 0) * mult; });
   } else if (bc.t === 'buffTier') {
     others.filter((x) => x.tier <= bc.tier)
       .forEach((x) => { x.atk += (bc.a || 0) * mult; x.hp += (bc.h || 0) * mult; });
@@ -234,13 +242,19 @@ export function checkTriples(state, p) {
   });
   for (const defId of Object.keys(counts)) {
     if (counts[defId] >= 3) {
-      const idx = p.board.findIndex((m) => m.defId === defId && !m.golden);
-      p.board.splice(idx, 1);
-      for (let k = 0; k < 2; k++) {
+      const firstIdx = p.board.findIndex((m) => m.defId === defId && !m.golden);
+      const trio = [];
+      for (let k = 0; k < 3; k++) {
         const j = p.board.findIndex((m) => m.defId === defId && !m.golden);
-        p.board.splice(j, 1);
+        trio.push(p.board.splice(j, 1)[0]);
       }
-      p.board.splice(idx, 0, goldenMinion(CREATURE_BY_ID[defId]));
+      const golden = goldenMinion(CREATURE_BY_ID[defId]);
+      golden.atk = trio.reduce((s, m) => s + m.atk, 0);
+      golden.hp = trio.reduce((s, m) => s + m.hp, 0);
+      for (const k of ['s', 'p', 'l', 'w']) {
+        if (trio.some((m) => m.keys.includes(k)) && !golden.keys.includes(k)) golden.keys += k;
+      }
+      p.board.splice(firstIdx, 0, golden);
       const discTier = Math.min(7, p.tavernTier + 1);
       const pool = CREATURES.filter((c) => c.tier === discTier);
       const picked = pool.sort(() => Math.random() - 0.5).slice(0, 3).map((c) => c.id);
@@ -540,6 +554,10 @@ export function runCombat(pBoard, pTier, eBoard, eHpStart, eTier) {
           dealDamage(m, x, dr.a * mult);
           if (x.hp <= 0) queue.push(x);
         }
+      } else if (dr.t === 'buffFaction') {
+        const kin = own.filter((x) => x.factionId === m.factionId);
+        kin.forEach((x) => { x.atk += (dr.a || 0) * mult; x.hp += (dr.h || 0) * mult; });
+        events.push({ t: 'buff', side: sideOf(m), amount: (dr.a || 0) * mult, count: kin.length });
       } else if (dr.t === 'buffRandAlly') {
         if (own.length) {
           const x = own[Math.floor(Math.random() * own.length)];
@@ -575,36 +593,37 @@ export function runCombat(pBoard, pTier, eBoard, eHpStart, eTier) {
   let side = pCount > eCount ? 'p' : eCount > pCount ? 'e' : (Math.random() < 0.5 ? 'p' : 'e');
   let guard = 0;
 
-  while (guard++ < 600) {
+  while (guard++ < 1000) {
     const A = side === 'p' ? pB : eB;
     const D = side === 'p' ? eB : pB;
     const aliveA = A.filter((m) => m.hp > 0 && !m.dead);
     const aliveD = D.filter((m) => m.hp > 0 && !m.dead);
     if (!aliveA.length || !aliveD.length) break;
-    let att = aliveA.find((m) => !m.attacked);
+    const att = aliveA.find((m) => !m.attacked);
     if (!att) {
-      A.forEach((m) => { m.attacked = false; });
-      side = side === 'p' ? 'e' : 'p';
+      const otherSide = side === 'p' ? 'e' : 'p';
+      const otherHas = (otherSide === 'p' ? pB : eB).some((m) => m.hp > 0 && !m.dead && !m.attacked);
+      if (!otherHas) break;
+      side = otherSide;
       continue;
     }
-    const attacks = att.keys.includes('w') ? 2 : 1;
     att.attacked = true;
+    const attacks = att.keys.includes('w') ? 2 : 1;
     for (let k = 0; k < attacks; k++) {
       const defs = D.filter((m) => m.hp > 0 && !m.dead);
       if (!defs.length || att.hp <= 0 || att.dead) break;
-      let pool = defs;
+      let tgt;
       if (!att.keys.includes('i')) {
         const taunts = defs.filter((m) => m.keys.includes('t'));
-        if (taunts.length) pool = taunts;
+        tgt = taunts.length ? taunts[Math.floor(Math.random() * taunts.length)] : defs[0];
+      } else {
+        tgt = defs[0];
       }
-      const tgt = pool[Math.floor(Math.random() * pool.length)];
       events.push({ t: 'attack', side, uid: att.uid, targetUid: tgt.uid, atk: att.atk });
       dealDamage(att, tgt, att.atk);
-      dealDamage(tgt, att, tgt.atk);
-      const deaths = [];
-      [tgt, att].forEach((m) => { if (m.hp <= 0 && !m.dead) deaths.push(m); });
-      processDeaths(deaths);
+      if (tgt.hp <= 0 && !tgt.dead) processDeaths([tgt]);
     }
+    side = side === 'p' ? 'e' : 'p';
   }
 
   const pLeft = pB.filter((m) => m.hp > 0 && !m.dead);
@@ -612,11 +631,11 @@ export function runCombat(pBoard, pTier, eBoard, eHpStart, eTier) {
   let winner = 'draw', dmgP = 0, dmgE = 0;
   if (pLeft.length && !eLeft.length) {
     winner = 'p';
-    dmgE = sumTiers(pLeft);
+    dmgE = sumTiers(pLeft) + (eTier || 0);
     events.push({ t: 'end', winner, dmgE });
   } else if (eLeft.length && !pLeft.length) {
     winner = 'e';
-    dmgP = sumTiers(eLeft);
+    dmgP = sumTiers(eLeft) + (pTier || 0);
     events.push({ t: 'end', winner, dmgP });
   } else {
     winner = 'draw';
@@ -659,15 +678,15 @@ export function endTurn(state) {
   for (let k = 0; k + 1 < others.length; k += 2) {
     const A = others[k], B = others[k + 1];
     const r2 = runCombat(A.b.board, A.b.tavernTier, B.b.board, B.b.hp, B.b.tavernTier);
-    A.b.hp -= r2.dmgP;
-    B.b.hp -= r2.dmgE;
+    A.b.hp = Math.min(A.b.maxHp, A.b.hp - r2.dmgP + (r2.pHealTotal || 0));
+    B.b.hp = Math.min(B.b.maxHp, B.b.hp - r2.dmgE + (r2.eHealTotal || 0));
     if (A.b.hp <= 0) A.b.alive = false;
     if (B.b.hp <= 0) B.b.alive = false;
   }
   if (state.player.hp <= 0) {
     state.player.hp = 0;
     state.phase = 'gameover';
-    state.placement = state.bots.filter((b) => b.alive).length + 1;
+    state.placement = Math.max(2, state.bots.filter((b) => b.alive).length + 1);
     return { gameOver: true, placement: state.placement, combat: res };
   }
   if (!state.bots.some((b) => b.alive)) {
@@ -684,7 +703,7 @@ export function endTurn(state) {
     if (state.player.hp <= 0) {
       state.player.hp = 0;
       state.phase = 'gameover';
-      state.placement = state.bots.filter((b) => b.alive).length + 1;
+      state.placement = Math.max(2, state.bots.filter((b) => b.alive).length + 1);
       return { gameOver: true, placement: state.placement };
     }
     if (!state.bots.some((b) => b.alive)) {
