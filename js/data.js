@@ -2,6 +2,7 @@ export const RULES = {
   START_HP: 40,
   MAX_GOLD: 10,
   BOARD_MAX: 7,
+  HAND_MAX: 10,
   GOLD_FOR_TURN: (t) => Math.min(10, 2 + t),
   UPGRADE_COST: { 2: 5, 3: 7, 4: 8, 5: 9, 6: 10, 7: 11 },
   SHOP_SLOTS: { 1: 3, 2: 4, 3: 4, 4: 5, 5: 5, 6: 6, 7: 6 },
@@ -17,7 +18,7 @@ const FACTION_DATA = [
       ['Копейщик', 1, 2, 2, 't', null],
       ['Лучник', 2, 3, 2, '', { bc: { t: 'buff', tgt: 'rand', a: 1, h: 0 } }],
       ['Грифон', 3, 3, 4, 's', null],
-      ['Мечник', 4, 5, 4, '', { bc: { t: 'buff', tgt: 'rand', a: 1, h: 0 } }],
+      ['Мечник', 4, 5, 4, '', { bc: { t: 'buffTier', tier: 3, a: 1, h: 0 } }],
       ['Монах', 5, 4, 7, '', { dr: { t: 'buff', tgt: 'all', a: 1, h: 1 } }],
       ['Кавалерист', 6, 8, 6, '', { bc: { t: 'buff', tgt: 'all', a: 2, h: 0 } }],
       ['Ангел', 7, 12, 12, 'r', null],
@@ -26,11 +27,11 @@ const FACTION_DATA = [
   {
     id: 'rampart', name: 'Оплот', color: '#2e9e4f', glyph: '🌿',
     creatures: [
-      ['Кентавр', 1, 2, 2, '', null],
+      ['Кентавр', 1, 2, 2, '', { dr: { t: 'summonSelf', a: 1, h: 1 } }],
       ['Гном', 2, 2, 4, 's', null],
       ['Эльфийский лучник', 3, 4, 3, 'w', null],
       ['Пегас', 4, 5, 4, '', { bc: { t: 'buff', tgt: 'rand', a: 1, h: 1 } }],
-      ['Дендроид', 5, 6, 8, 't', null],
+      ['Дендроид', 5, 6, 8, 't', { dr: { t: 'giveShield', tgt: 'rand' } }],
       ['Единорог', 6, 8, 8, 's', null],
       ['Золотой дракон', 7, 13, 13, 'r', null],
     ],
@@ -38,8 +39,8 @@ const FACTION_DATA = [
   {
     id: 'tower', name: 'Башня', color: '#9b59d0', glyph: '🔮',
     creatures: [
-      ['Гремлин', 1, 2, 2, '', null],
-      ['Гаргулья', 2, 2, 4, '', null],
+      ['Гремлин', 1, 2, 2, '', { dr: { t: 'summonSelf', a: 1, h: 1 } }],
+      ['Гаргулья', 2, 2, 3, 'r', null],
       ['Каменный голем', 3, 4, 5, 't', null],
       ['Маг', 4, 4, 6, '', { bc: { t: 'dmgRandEnemy', a: 2 } }],
       ['Джинн', 5, 6, 7, '', { bc: { t: 'buff', tgt: 'rand', a: 2, h: 2 } }],
@@ -53,7 +54,7 @@ const FACTION_DATA = [
       ['Бес', 1, 1, 3, '', { bc: { t: 'summon', tier: 1, n: 1 } }],
       ['Гог', 2, 3, 3, '', { bc: { t: 'dmgRandEnemy', a: 2 } }],
       ['Адский пёс', 3, 4, 4, 'w', null],
-      ['Демон', 4, 6, 6, '', null],
+      ['Демон', 4, 6, 6, '', { dr: { t: 'summonSelf', a: 3, h: 3 } }],
       ['Пит-лорд', 5, 7, 8, '', { dr: { t: 'summon', tier: 2, n: 2 } }],
       ['Ифрит', 6, 9, 7, 's', null],
       ['Дьявол', 7, 13, 12, 'i', null],
@@ -62,8 +63,8 @@ const FACTION_DATA = [
   {
     id: 'necropolis', name: 'Некрополис', color: '#7f8c8d', glyph: '💀',
     creatures: [
-      ['Скелет', 1, 2, 2, '', { dr: { t: 'buff', tgt: 'all', a: 1, h: 0 } }],
-      ['Зомби', 2, 2, 4, 't', null],
+      ['Скелет', 1, 1, 1, 'r', { dr: { t: 'buff', tgt: 'all', a: 1, h: 0 } }],
+      ['Зомби', 2, 2, 3, 'tr', null],
       ['Призрак', 3, 3, 4, 'l', null],
       ['Вампир', 4, 5, 4, 'l', null],
       ['Лич', 5, 6, 7, '', { dr: { t: 'dmgAll', a: 2 } }],
@@ -74,13 +75,13 @@ const FACTION_DATA = [
   {
     id: 'dungeon', name: 'Подземелье', color: '#8e44ad', glyph: '🐉',
     creatures: [
-      ['Троглодит', 1, 2, 3, '', null],
+      ['Троглодит', 1, 2, 3, '', { dr: { t: 'summonSelf', a: 1, h: 2 } }],
       ['Гарпия', 2, 3, 3, 'w', null],
       ['Око недр', 3, 4, 4, '', { bc: { t: 'dmgRandEnemy', a: 3 } }],
       ['Медуза', 4, 5, 5, 'p', null],
       ['Минотавр', 5, 8, 6, '', { bc: { t: 'buff', tgt: 'rand', a: 2, h: 0 } }],
       ['Мантикора', 6, 9, 8, 'i', null],
-      ['Красный дракон', 7, 12, 12, 's', null],
+      ['Красный дракон', 7, 12, 12, 's', { bc: { t: 'giveShield', tgt: 'rand' } }],
     ],
   },
   {
@@ -91,7 +92,7 @@ const FACTION_DATA = [
       ['Орк', 3, 4, 4, '', { bc: { t: 'dmgRandEnemy', a: 2 } }],
       ['Огр', 4, 6, 7, 't', null],
       ['Рух', 5, 8, 6, 'w', null],
-      ['Бегемот', 6, 11, 10, '', null],
+      ['Бегемот', 6, 11, 10, '', { dr: { t: 'summonSelf', a: 5, h: 5 } }],
       ['Древний бегемот', 7, 14, 13, 'i', null],
     ],
   },
@@ -100,11 +101,11 @@ const FACTION_DATA = [
     creatures: [
       ['Гнолл', 1, 2, 3, 't', null],
       ['Ящер-копейщик', 2, 3, 3, '', { bc: { t: 'buff', tgt: 'rand', a: 1, h: 0 } }],
-      ['Змеиная муха', 3, 4, 3, '', null],
+      ['Змеиная муха', 3, 4, 3, '', { dr: { t: 'dmgRandEnemy', a: 1 } }],
       ['Василиск', 4, 4, 6, 'p', null],
       ['Горгона', 5, 7, 8, '', { bc: { t: 'buff', tgt: 'rand', a: 2, h: 1 } }],
       ['Виверна', 6, 9, 8, 'w', null],
-      ['Гидра', 7, 10, 12, '', { dr: { t: 'dmgAll', a: 2 } }],
+      ['Гидра', 7, 9, 10, 'p', { dr: { t: 'dmgAll', a: 2 } }],
     ],
   },
   {
@@ -114,7 +115,7 @@ const FACTION_DATA = [
       ['Элементаль воздуха', 2, 3, 5, 'w', null],
       ['Элементаль воды', 3, 3, 6, 't', null],
       ['Элементаль огня', 4, 6, 4, '', { bc: { t: 'dmgRandEnemy', a: 2 } }],
-      ['Элементаль земли', 5, 6, 8, 't', null],
+      ['Элементаль земли', 5, 6, 8, 't', { dr: { t: 'summon', tier: 2, n: 1 } }],
       ['Психический элементаль', 6, 8, 8, '', { bc: { t: 'buff', tgt: 'rand', a: 2, h: 2 } }],
       ['Феникс', 7, 11, 10, 'r', null],
     ],
@@ -122,8 +123,8 @@ const FACTION_DATA = [
   {
     id: 'cove', name: 'Берег', color: '#2980b9', glyph: '⚓',
     creatures: [
-      ['Головорез', 1, 3, 2, '', null],
-      ['Моряк', 2, 3, 4, '', null],
+      ['Головорез', 1, 3, 2, '', { bc: { t: 'dmgRandEnemy', a: 1 } }],
+      ['Моряк', 2, 3, 4, 't', null],
       ['Дева шторма', 3, 4, 3, '', { bc: { t: 'dmgRandEnemy', a: 3 } }],
       ['Морской пёс', 4, 5, 5, 'w', null],
       ['Чародейка', 5, 6, 7, '', { dr: { t: 'buff', tgt: 'all', a: 1, h: 1 } }],
@@ -134,21 +135,21 @@ const FACTION_DATA = [
   {
     id: 'forge', name: 'Кузница', color: '#e67e22', glyph: '⚙️',
     creatures: [
-      ['Автомат', 1, 2, 2, 's', null],
+      ['Автомат', 1, 2, 2, 's', { dr: { t: 'summonSelf', a: 1, h: 1 } }],
       ['Песчаный голем', 2, 2, 5, 't', null],
       ['Бомбардир', 3, 4, 3, '', { bc: { t: 'dmgRandEnemy', a: 2 } }],
-      ['Стальной страж', 4, 6, 6, 't', null],
+      ['Стальной страж', 4, 6, 6, 't', { bc: { t: 'giveShield', tgt: 'rand' } }],
       ['Огнемётчик', 5, 7, 5, '', { bc: { t: 'dmgAll', a: 1 } }],
       ['Механо-дракон', 6, 10, 8, 'w', null],
-      ['Титано-голем', 7, 13, 15, 's', null],
+      ['Титано-голем', 7, 13, 15, 's', { bc: { t: 'giveShield', tgt: 'rand' } }],
     ],
   },
   {
     id: 'asylum', name: 'Убежище', color: '#d63031', glyph: '🃏',
     creatures: [
-      ['Бродяга', 1, 2, 2, '', null],
+      ['Бродяга', 1, 2, 2, '', { dr: { t: 'buffRandAlly', a: 1, h: 1 } }],
       ['Пугало', 2, 2, 4, 't', null],
-      ['Кошмар', 3, 5, 4, '', null],
+      ['Кошмар', 3, 5, 4, '', { bc: { t: 'dmgRandEnemy', a: 2 } }],
       ['Фанатик', 4, 5, 5, '', { bc: { t: 'buff', tgt: 'all', a: 1, h: 0 } }],
       ['Изгнанник', 5, 7, 7, 'l', null],
       ['Владыка теней', 6, 9, 9, '', { dr: { t: 'summon', tier: 3, n: 1 } }],
@@ -158,7 +159,7 @@ const FACTION_DATA = [
   {
     id: 'resurrection', name: 'Воскресение', color: '#f1c40f', glyph: '🕊️',
     creatures: [
-      ['Послушник', 1, 2, 2, '', null],
+      ['Послушник', 1, 2, 1, 'r', null],
       ['Стражник', 2, 2, 5, 't', null],
       ['Паломник', 3, 4, 3, 'l', null],
       ['Рыцарь света', 4, 6, 5, '', { bc: { t: 'buff', tgt: 'rand', a: 2, h: 0 } }],
@@ -187,10 +188,19 @@ FACTION_DATA.forEach((f) => {
 
 export const CREATURE_BY_ID = Object.fromEntries(CREATURES.map((c) => [c.id, c]));
 
+const POWER_DESC = {
+  buffRand: (a, h) => `Случайный союзник получает +${a}/+${h}.`,
+  buffAll: (a, h) => `Все союзники получают +${a}/+${h}.`,
+  summon: (t) => `Призывает существо тира ${t} на поле.`,
+  heal: (n) => `Восстанавливает герою ${n} здоровья.`,
+  shield: () => 'Даёт случайному союзнику Щит.',
+  poisonLow: () => 'Случайный союзник тира ≤2 получает Яд.',
+};
+
 const HERO_DATA = [
   ['roland', 'Роланд', 'castle', 'Благословение', 'buffRand', 1, 1, 1],
   ['katherine', 'Кэтрин', 'castle', 'Молитва', 'heal', 1, 4, 0],
-  ['morgana', 'Моргана', 'asylum', 'Знамя', 'buffAll', 1, 0, 1],
+  ['morgana', 'Моргана', 'asylum', 'Знамя', 'buffAll', 2, 0, 1],
   ['ivor', 'Айвор', 'rampart', 'Дисциплина', 'buffRand', 1, 0, 2],
   ['gelu', 'Гелу', 'rampart', 'Волчий клык', 'poisonLow', 2, 0, 0],
   ['yog', 'Йог', 'tower', 'Призыв', 'summon', 1, 1, 0],
@@ -204,20 +214,11 @@ const HERO_DATA = [
   ['craghack', 'Крэг Хэк', 'stronghold', 'Мощь', 'buffRand', 1, 2, 0],
   ['bron', 'Брон', 'fortress', 'Лекарь', 'heal', 1, 5, 0],
   ['tazar', 'Тазар', 'fortress', 'Стойкость', 'buffRand', 1, 0, 2],
-  ['ila', 'Ила', 'conflux', 'Аура', 'buffAll', 1, 0, 1],
+  ['ila', 'Ила', 'conflux', 'Аура', 'buffAll', 2, 0, 1],
   ['anra', 'Анра', 'cove', 'Ветер', 'buffRand', 1, 1, 1],
   ['gerard', 'Жерар', 'forge', 'Броня', 'shield', 2, 0, 0],
   ['aurelia', 'Аврелия', 'resurrection', 'Одеяние света', 'heal', 1, 4, 0],
 ];
-
-const POWER_DESC = {
-  buffRand: (a, h) => `Случайный союзник получает +${a}/+${h}.`,
-  buffAll: (a, h) => `Все союзники получают +${a}/+${h}.`,
-  summon: (t) => `Призывает существо тира ${t} на поле.`,
-  heal: (n) => `Восстанавливает герою ${n} здоровья.`,
-  shield: () => 'Даёт случайному союзнику Щит.',
-  poisonLow: () => 'Случайный союзник тира ≤2 получает Яд.',
-};
 
 export const HEROES = HERO_DATA.map(([id, name, factionId, powerName, pt, cost, a, b]) => {
   const f = FACTION_DATA.find((x) => x.id === factionId);
@@ -264,6 +265,12 @@ export function effectText(def) {
       parts.push(e.tgt === 'all'
         ? `Боевой клич: остальные союзники получают ${fmt(e.a, e.h)}.`
         : `Боевой клич: случайный союзник получает ${fmt(e.a, e.h)}.`);
+    } else if (e.t === 'buffTier') {
+      parts.push(`Боевой клич: союзники тира ≤${e.tier} получают ${fmt(e.a, e.h)}.`);
+    } else if (e.t === 'giveShield') {
+      parts.push(e.tgt === 'all'
+        ? 'Боевой клич: даёт всем остальным союзникам Щит.'
+        : 'Боевой клич: даёт случайному союзнику Щит.');
     } else if (e.t === 'dmgRandEnemy') {
       parts.push(`Боевой клич: наносит ${e.a} урона случайному существу противника.`);
     } else if (e.t === 'dmgAll') {
@@ -275,17 +282,19 @@ export function effectText(def) {
   if (d) {
     if (d.t === 'buff') {
       parts.push(`Предсмертный хрип: союзники получают ${fmt(d.a, d.h)}.`);
+    } else if (d.t === 'buffRandAlly') {
+      parts.push(`Предсмертный хрип: случайный союзник получает ${fmt(d.a, d.h)}.`);
+    } else if (d.t === 'giveShield') {
+      parts.push('Предсмертный хрип: даёт случайному союзнику Щит.');
     } else if (d.t === 'dmgAll') {
       parts.push(`Предсмертный хрип: наносит ${d.a} урона всем существам противника.`);
     } else if (d.t === 'dmgRandEnemy') {
       parts.push(`Предсмертный хрип: наносит ${d.a} урона случайному существу противника.`);
     } else if (d.t === 'summon') {
       parts.push(`Предсмертный хрип: призывает ${d.n} существ(а) тира ${d.tier}.`);
+    } else if (d.t === 'summonSelf') {
+      parts.push(`Предсмертный хрип: призывает духа ${d.a}/${d.h}.`);
     }
   }
   return parts;
-}
-
-export function spellEffectText(spell) {
-  return spell.desc;
 }

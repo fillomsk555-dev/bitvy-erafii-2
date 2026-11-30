@@ -81,6 +81,38 @@ body {
 
 .card-glyph { font-size: 40px; line-height: 1; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
 .spell-glyph { color: #c9b680; }
+
+.art {
+  position: relative;
+  width: 100px;
+  height: 74px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, rgba(255,255,255,.08), transparent 70%);
+  margin-bottom: 2px;
+}
+.art img {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.art.hasimg img { display: block; }
+.art.hasimg .art-svg { display: none; }
+.art-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-portrait .art, .hb-portrait .art { width: 84px; height: 84px; }
+.hb-portrait .art { width: 56px; height: 56px; }
+.hero-portrait { display: flex; justify-content: center; margin-bottom: 10px; }
+.hb-portrait { display: flex; }
+
+.hand-row { perspective: 600px; }
+.hand-card {
+  transform: rotate(var(--fan, 0deg)) translateY(4px);
+}
+.hand-card:hover { transform: rotate(0deg) translateY(-8px) scale(1.05); }
 .card-tier { font-size: 10px; color: #d4af37; letter-spacing: 1px; margin: 2px 0; }
 .card-name { font-size: 12px; font-weight: bold; text-align: center; color: #f0e6c8; min-height: 28px; display: flex; align-items: center; }
 .card-kws { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; margin: 3px 0; }

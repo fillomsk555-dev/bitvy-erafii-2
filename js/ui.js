@@ -1,9 +1,10 @@
 import { RULES, CREATURE_BY_ID, HERO_BY_ID, SPELL_BY_ID, CREATURES, keywordsText, effectText } from './data.js';
 import {
-  createGame, buyCard, sellCard, reroll, toggleFreeze, upgradeTavern, upgradeCost,
+  createGame, buyCard, sellCard, playFromHand, reroll, toggleFreeze, upgradeTavern, upgradeCost,
   usePower, castSpell, endTurn, resolveDiscover, goldenMinion, runCombat,
 } from './engine.js';
 import { sfx } from './audio.js';
+import { creatureArtHTML, heroArtHTML } from './sprites.js';
 
 const $ = (sel) => document.querySelector(sel);
 const el = (tag, cls, html) => {
@@ -22,10 +23,10 @@ export function loadStats() {
 }
 function saveStats(s) { localStorage.setItem('erafii_stats', JSON.stringify(s)); }
 function saveGame() {
-  if (state && state.phase !== 'gameover') localStorage.setItem('erafii_save', JSON.stringify(state));
-  else localStorage.removeItem('erafii_save');
+  if (state && state.phase !== 'gameover') localStorage.setItem('erafii_save_v2', JSON.stringify(state));
+  else localStorage.removeItem('erafii_save_v2');
 }
-export function hasSave() { return !!localStorage.getItem('erafii_save'); }
+export function hasSave() { return !!localStorage.getItem('erafii_save_v2'); }
 
 export function showHeroSelect() {
   $('#screen-game').classList.add('hidden');
@@ -40,7 +41,7 @@ export function showHeroSelect() {
     const h = HERO_BY_ID[id];
     const card = el('div', 'hero-card');
     card.innerHTML = `
-      <div class="hero-portrait" style="background:linear-gradient(135deg,${h.color}55,${h.color}22)">${h.glyph}</div>
+      <div class="hero-portrait">${heroArtHTML(h)}</div>
       <div class="hero-name">${h.name}</div>
       <div class="hero-faction" style="color:${h.color}">${h.factionName}</div>
       <div class="hero-power">
@@ -58,7 +59,7 @@ export function showHeroSelect() {
 
 export function resumeGame() {
   try {
-    const s = JSON.parse(localStorage.getItem('erafii_save'));
+    const s = JSON.parse(localStorage.getItem('erafii_save_v2'));
     if (!s || s.phase === 'gameover') return false;
     state = s;
     $('#screen-hero').classList.add('hidden');
@@ -80,6 +81,7 @@ export function renderAll() {
   renderHeroBar();
   renderOpponents();
   renderShop();
+  renderHand();
   renderBoard();
   renderSpells();
   if (state.player.pendingDiscover) showDiscover();
@@ -92,7 +94,7 @@ function renderHeroBar() {
   const cost = upgradeCost(p);
   $('#hero-bar').innerHTML = `
     <div class="hb-hero">
-      <div class="hb-portrait" style="background:linear-gradient(135deg,${h.color}55,${h.color}22)">${h.glyph}</div>
+      <div class="hb-portrait">${heroArtHTML(h)}</div>
       <div>
         <div class="hb-name">${h.name} <span style="color:${h.color};font-size:12px">${h.factionName}</span></div>
         <div class="hb-power" id="btn-power">✦ ${h.power.name} (${h.power.cost}з) <span class="hb-power-desc">${h.power.desc}</span></div>
@@ -124,12 +126,18 @@ function renderHeroBar() {
   $('#btn-fight').onclick = () => onFight();
 }
 
+function artFor(m) {
+  const def = CREATURE_BY_ID[m.defId];
+  if (def) return creatureArtHTML(m, def);
+  return `<div class="card-glyph" style="color:${m.color || '#888'}">${m.glyph || '🧙'}</div>`;
+}
+
 function cardHTML(m, opts = {}) {
   const kws = keywordsText(m.keys).map((k) => `<span class="kw">${k}</span>`).join('');
   const effs = effectText(CREATURE_BY_ID[m.defId] || m).map((t) => `<div class="card-eff">${t}</div>`).join('');
   const tierStars = '★'.repeat(Math.min(m.tier, 7));
   return `
-    <div class="card-glyph" style="color:${m.color}">${m.glyph}</div>
+    ${artFor(m)}
     <div class="card-tier">${tierStars}</div>
     <div class="card-name">${m.name}</div>
     ${kws ? `<div class="card-kws">${kws}</div>` : ''}
@@ -142,6 +150,28 @@ function makeCardEl(m, cls, opts = {}) {
   c.dataset.uid = m.uid;
   c.innerHTML = cardHTML(m, opts);
   return c;
+}
+
+function renderHand() {
+  const p = state.player;
+  const cont = $('#hand-cards');
+  cont.innerHTML = '';
+  p.hand.forEach((m, i) => {
+    const c = makeCardEl(m, 'hand-card' + (p.board.length >= RULES.BOARD_MAX ? ' too-poor' : ''));
+    c.style.setProperty('--fan', `${(i - (p.hand.length - 1) / 2) * 3}deg`);
+    c.onclick = () => {
+      if (playFromHand(state, i)) { sfx('buy'); renderAll(); } else sfx('click');
+    };
+    const sellBtn = el('button', 'sell-btn', `Продать +${m.tier}з`);
+    sellBtn.onclick = (ev) => {
+      ev.stopPropagation();
+      if (sellCard(state, i, 'hand')) { sfx('sell'); renderAll(); }
+    };
+    c.appendChild(sellBtn);
+    cont.appendChild(c);
+  });
+  if (!p.hand.length) cont.innerHTML = '<div class="empty-note">Рука пуста — купи существ в таверне</div>';
+  $('#hand-count').textContent = `🖐 ${p.hand.length}/${RULES.HAND_MAX}`;
 }
 
 function renderShop() {

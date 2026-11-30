@@ -1,5 +1,5 @@
-import { createGame, buyCard, sellCard, reroll, upgradeTavern, usePower, castSpell, endTurn, resolveDiscover, upgradeCost } from '../js/engine.js';
-import { HERO_BY_ID, SPELL_BY_ID, CREATURE_BY_ID } from '../js/data.js';
+import { createGame, buyCard, sellCard, playFromHand, reroll, upgradeTavern, usePower, castSpell, endTurn, resolveDiscover, upgradeCost } from '../js/engine.js';
+import { HERO_BY_ID, SPELL_BY_ID, CREATURE_BY_ID, RULES } from '../js/data.js';
 
 let wins = 0, losses = 0, turnsSum = 0;
 for (let g = 0; g < 40; g++) {
@@ -9,13 +9,17 @@ for (let g = 0; g < 40; g++) {
   while (state.phase !== 'gameover' && guard++ < 200) {
     const p = state.player;
     let inner = 0;
-    while (inner++ < 60) {
+    while (inner++ < 80) {
       let acted = false;
+      while (p.hand.length && p.board.length < RULES.BOARD_MAX) {
+        if (playFromHand(state, p.hand.length - 1)) { acted = true; } else break;
+      }
+      if (p.pendingDiscover) resolveDiscover(state, p.pendingDiscover[0]);
       const cost = upgradeCost(p);
       if (p.tavernTier < 7 && cost !== null && p.gold >= cost && state.turn >= p.tavernTier * 2) {
         if (upgradeTavern(state)) { acted = true; continue; }
       }
-      const idx = p.shop.findIndex((d) => p.gold >= CREATURE_BY_ID[d].tier && p.board.length < 7);
+      const idx = p.shop.findIndex((d) => p.gold >= CREATURE_BY_ID[d].tier);
       if (idx >= 0) {
         if (buyCard(state, idx)) { acted = true; continue; }
       }
@@ -24,13 +28,12 @@ for (let g = 0; g < 40; g++) {
       }
       if (usePower(state)) { acted = true; continue; }
       if (p.gold >= 1) { if (reroll(state)) { acted = true; continue; } }
-      if (p.board.length > 5) { if (sellCard(state, 0)) { acted = true; continue; } }
       if (!acted) break;
     }
     if (p.pendingDiscover) resolveDiscover(state, p.pendingDiscover[0]);
-    if (p.board.length === 0 && p.shop.length) {
+    if (p.board.length === 0 && p.hand.length === 0) {
       const i = p.shop.findIndex((d) => CREATURE_BY_ID[d].tier <= p.gold);
-      if (i >= 0) buyCard(state, i);
+      if (i >= 0 && buyCard(state, i)) playFromHand(state, 0);
     }
     const r = endTurn(state);
     if (r.gameOver) {

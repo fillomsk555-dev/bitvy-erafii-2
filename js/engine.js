@@ -52,7 +52,7 @@ export function createGame(heroId) {
     player: {
       heroId, hp: RULES.START_HP, maxHp: RULES.START_HP,
       gold: RULES.GOLD_FOR_TURN(1), tavernTier: 1,
-      board: [], shop: [], spellOffers: [], frozen: false,
+      board: [], hand: [], shop: [], spellOffers: [], frozen: false,
       pendingDiscover: null,
     },
     bots: [],
@@ -65,7 +65,7 @@ export function createGame(heroId) {
       heroId: shuffled[i % shuffled.length],
       hp: RULES.START_HP, maxHp: RULES.START_HP,
       tavernTier: 1, board: [], alive: true,
-      rerolls: 0, shop: [], spellOffers: [], gold: RULES.GOLD_FOR_TURN(1),
+      rerolls: 0, shop: [], spellOffers: [], hand: [], gold: RULES.GOLD_FOR_TURN(1),
     });
   }
   refreshShop(state, state.player);
@@ -122,21 +122,97 @@ export function buyCard(state, shopIdx) {
   const defId = p.shop[shopIdx];
   const def = CREATURE_BY_ID[defId];
   if (p.gold < def.tier) return false;
-  if (p.board.length >= RULES.BOARD_MAX) return false;
+  if (p.hand.length >= RULES.HAND_MAX) return false;
   p.gold -= def.tier;
   p.shop.splice(shopIdx, 1);
-  p.board.push(newMinion(defId));
+  p.hand.push(newMinion(defId));
+  return true;
+}
+
+export function playFromHand(state, handIdx) {
+  const p = state.player;
+  if (handIdx < 0 || handIdx >= p.hand.length) return false;
+  if (p.board.length >= RULES.BOARD_MAX) return false;
+  const m = p.hand.splice(handIdx, 1)[0];
+  p.board.push(m);
+  triggerBattlecry(state, p, m);
   checkTriples(state, p);
   return true;
 }
 
-export function sellCard(state, boardIdx) {
+export function sellCard(state, idx, from = 'board') {
   const p = state.player;
-  if (boardIdx < 0 || boardIdx >= p.board.length) return false;
-  const m = p.board[boardIdx];
+  const list = from === 'hand' ? p.hand : p.board;
+  if (idx < 0 || idx >= list.length) return false;
+  const m = list[idx];
   p.gold += m.golden ? m.tier : m.tier;
-  p.board.splice(boardIdx, 1);
+  list.splice(idx, 1);
   return true;
+}
+
+function enemyMinions(state, owner) {
+  const boards = [];
+  if (owner === state.player) {
+    state.bots.forEach((b) => { if (b.alive) boards.push(b); });
+  } else {
+    if (state.player.hp > 0) boards.push(state.player);
+    state.bots.forEach((b, i) => { if (b.alive && b !== owner) boards.push(b); });
+  }
+  return boards.flatMap((b) => b.board);
+}
+
+export function triggerBattlecry(state, owner, m) {
+  const bc = m.bc;
+  if (!bc) return;
+  const mult = m.golden ? 2 : 1;
+  const board = owner.board;
+  const others = board.filter((x) => x !== m);
+  const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  if (bc.t === 'buff') {
+    const targets = bc.tgt === 'all' ? others : (others.length ? [rand(others)] : []);
+    targets.forEach((x) => { x.atk += (bc.a || 0) * mult; x.hp += (bc.h || 0) * mult; });
+  } else if (bc.t === 'buffTier') {
+    others.filter((x) => x.tier <= bc.tier)
+      .forEach((x) => { x.atk += (bc.a || 0) * mult; x.hp += (bc.h || 0) * mult; });
+  } else if (bc.t === 'giveShield') {
+    const cands = bc.tgt === 'all' ? others : (others.length ? [rand(others)] : []);
+    cands.forEach((x) => { if (!x.keys.includes('s')) x.keys += 's'; });
+  } else if (bc.t === 'dmgRandEnemy') {
+    const foes = enemyMinions(state, owner);
+    for (let i = 0; i < mult; i++) {
+      if (!foes.length) break;
+      const x = rand(foes);
+      x.hp -= bc.a * mult;
+      const owner2 = owner === state.player
+        ? state.bots.find((b) => b.board.includes(x))
+        : (state.player.board.includes(x) ? state.player : state.bots.find((b) => b.board.includes(x)));
+      if (x.hp <= 0 && owner2) owner2.board.splice(owner2.board.indexOf(x), 1);
+    }
+  } else if (bc.t === 'dmgAll') {
+    enemyMinions(state, owner).forEach((x) => {
+      x.hp -= bc.a * mult;
+      const owner2 = owner === state.player
+        ? state.bots.find((b) => b.board.includes(x))
+        : (state.player.board.includes(x) ? state.player : state.bots.find((b) => b.board.includes(x)));
+      if (x.hp <= 0 && owner2) owner2.board.splice(owner2.board.indexOf(x), 1);
+    });
+  } else if (bc.t === 'summon') {
+    for (let i = 0; i < (bc.n || 1) * mult; i++) {
+      if (board.length >= RULES.BOARD_MAX) break;
+      const defs = CREATURES.filter((c) => c.tier === bc.tier && c.factionId === m.factionId);
+      board.push(newMinion((defs.length ? defs[Math.floor(Math.random() * defs.length)] : CREATURES[Math.floor(Math.random() * CREATURES.length)]).id));
+    }
+  } else if (bc.t === 'summonSelf') {
+    if (board.length < RULES.BOARD_MAX) board.push(summonToken(m, bc.a, bc.h));
+  }
+}
+
+function summonToken(m, a, h) {
+  return {
+    uid: nextUid(), defId: 'token', name: 'Дух: ' + m.name,
+    tier: m.tier, atk: a, hp: h, keys: '', bc: null, dr: null,
+    golden: false, factionId: m.factionId, glyph: m.glyph, color: m.color,
+  };
 }
 
 export function reroll(state) {
@@ -175,8 +251,8 @@ export function checkTriples(state, p) {
   return null;
 }
 
-export function resolveDiscover(state, defId) {
-  const p = state.player;
+export function resolveDiscover(state, defId, owner = null) {
+  const p = owner || state.player;
   p.pendingDiscover = null;
   if (p.board.length < RULES.BOARD_MAX) {
     p.board.push(newMinion(defId));
@@ -297,7 +373,14 @@ export function botTurn(state, bot, idx) {
   refreshShop(state, bot);
   const spend = () => {
     let guard = 0;
-    while (guard++ < 40) {
+    while (guard++ < 60) {
+      while (bot.hand.length && bot.board.length < RULES.BOARD_MAX) {
+        const m = bot.hand.shift();
+        bot.board.push(m);
+        triggerBattlecry(state, bot, m);
+        checkTriples(state, bot);
+        if (bot.pendingDiscover) resolveDiscover(state, bot.pendingDiscover[Math.floor(Math.random() * bot.pendingDiscover.length)], bot);
+      }
       const threshold = RULES.BOT_UPGRADE_TURN[bot.tavernTier + 1];
       const cost = upgradeCost(bot);
       if (bot.tavernTier < 7 && threshold !== undefined && state.turn >= threshold && bot.gold >= cost) {
@@ -313,10 +396,10 @@ export function botTurn(state, bot, idx) {
         let score = d.tier * 2.5;
         for (const k of d.keys) score += { t: 2, s: 3, p: 6, w: 3, l: 3, r: 4, i: 2 }[k] || 0;
         if (d.bc || d.dr) score += 1.5;
-        const owned = bot.board.filter((m) => m.defId === defId && !m.golden).length;
+        const owned = bot.board.concat(bot.hand).filter((m) => m.defId === defId && !m.golden).length;
         if (owned >= 2) score += 25;
         else if (owned === 1) score += 6;
-        if (bot.board.length >= RULES.BOARD_MAX) {
+        if (bot.hand.length >= RULES.HAND_MAX) {
           const worst = Math.min(...bot.board.map((m) => minionScore(m)));
           if (score - 2 < worst) score = -Infinity;
         }
@@ -327,7 +410,7 @@ export function botTurn(state, bot, idx) {
         const d = CREATURE_BY_ID[defId];
         bot.gold -= d.tier;
         bot.shop.splice(bestIdx, 1);
-        if (bot.board.length >= RULES.BOARD_MAX) {
+        if (bot.hand.length >= RULES.HAND_MAX) {
           let worstIdx = 0, worstScore = Infinity;
           bot.board.forEach((m, i) => {
             const s = minionScore(m);
@@ -336,7 +419,7 @@ export function botTurn(state, bot, idx) {
           bot.gold += bot.board[worstIdx].tier;
           bot.board.splice(worstIdx, 1);
         }
-        bot.board.push(newMinion(defId));
+        bot.hand.push(newMinion(defId));
         continue;
       }
       if (bot.gold >= 1 && bot.rerolls < 2 && bot.tavernTier >= 2) {
@@ -388,7 +471,7 @@ function combatMinion(m) {
   };
 }
 
-export function runCombat(pBoard, eBoard, eHpStart) {
+export function runCombat(pBoard, pTier, eBoard, eHpStart, eTier) {
   const pB = pBoard.map(combatMinion);
   const eB = eBoard.map(combatMinion);
   const events = [];
@@ -457,6 +540,23 @@ export function runCombat(pBoard, eBoard, eHpStart) {
           dealDamage(m, x, dr.a * mult);
           if (x.hp <= 0) queue.push(x);
         }
+      } else if (dr.t === 'buffRandAlly') {
+        if (own.length) {
+          const x = own[Math.floor(Math.random() * own.length)];
+          x.atk += (dr.a || 0) * mult; x.hp += (dr.h || 0) * mult;
+        }
+        events.push({ t: 'buff', side: sideOf(m), amount: (dr.a || 0) * mult, count: 1 });
+      } else if (dr.t === 'giveShield') {
+        const cands = own.filter((x) => !x.keys.includes('s'));
+        if (cands.length) cands[Math.floor(Math.random() * cands.length)].keys += 's';
+        events.push({ t: 'buff', side: sideOf(m), amount: 0, count: 1 });
+      } else if (dr.t === 'summonSelf') {
+        const b = boardOf(m);
+        if (b.length < RULES.BOARD_MAX) {
+          const nm = combatMinion(summonToken(m, (dr.a || 1) * mult, (dr.h || 1) * mult));
+          b.push(nm);
+          events.push({ t: 'summon', side: sideOf(m), uid: nm.uid, name: nm.name, tier: nm.tier, atk: nm.atk, hp: nm.hp, glyph: nm.glyph, color: nm.color });
+        }
       } else if (dr.t === 'summon') {
         for (let i = 0; i < (dr.n || 1) * mult; i++) {
           const b = boardOf(m);
@@ -520,7 +620,9 @@ export function runCombat(pBoard, eBoard, eHpStart) {
     events.push({ t: 'end', winner, dmgP });
   } else {
     winner = 'draw';
-    events.push({ t: 'end', winner: 'draw', dmgP: 0, dmgE: 0 });
+    dmgP = sumTiers(pLeft) + (pTier || 0);
+    dmgE = sumTiers(eLeft) + (eTier || 0);
+    events.push({ t: 'end', winner: 'draw', dmgP, dmgE });
   }
   return { events, dmgP, dmgE, winner, pHp, eHp, pHealTotal, eHealTotal };
 }
@@ -546,7 +648,7 @@ export function endTurn(state) {
   const oppPick = oppCandidates[Math.floor(Math.random() * oppCandidates.length)];
   state.opponentIdx = oppPick.i;
   const opp = oppPick.b;
-  const res = runCombat(state.player.board, opp.board, opp.hp);
+  const res = runCombat(state.player.board, state.player.tavernTier, opp.board, opp.hp, opp.tavernTier);
   state.combatEvents = res.events;
   state.player.hp = Math.min(state.player.maxHp, state.player.hp - res.dmgP + res.pHealTotal);
   opp.hp = Math.min(opp.maxHp, opp.hp - res.dmgE + res.eHealTotal);
@@ -556,7 +658,7 @@ export function endTurn(state) {
   others.sort(() => Math.random() - 0.5);
   for (let k = 0; k + 1 < others.length; k += 2) {
     const A = others[k], B = others[k + 1];
-    const r2 = runCombat(A.b.board, B.b.board, B.b.hp);
+    const r2 = runCombat(A.b.board, A.b.tavernTier, B.b.board, B.b.hp, B.b.tavernTier);
     A.b.hp -= r2.dmgP;
     B.b.hp -= r2.dmgE;
     if (A.b.hp <= 0) A.b.alive = false;
@@ -575,6 +677,22 @@ export function endTurn(state) {
   }
   state.phase = 'shop';
   state.turn += 1;
+  const fatigue = Math.max(0, state.turn - 25);
+  if (fatigue > 0) {
+    state.player.hp -= fatigue;
+    state.bots.forEach((b) => { if (b.alive) b.hp -= fatigue; if (b.hp <= 0) b.alive = false; });
+    if (state.player.hp <= 0) {
+      state.player.hp = 0;
+      state.phase = 'gameover';
+      state.placement = state.bots.filter((b) => b.alive).length + 1;
+      return { gameOver: true, placement: state.placement };
+    }
+    if (!state.bots.some((b) => b.alive)) {
+      state.phase = 'gameover';
+      state.placement = 1;
+      return { gameOver: true, placement: 1 };
+    }
+  }
   const p = state.player;
   p.gold = RULES.GOLD_FOR_TURN(state.turn);
   if (p.frozen) {
